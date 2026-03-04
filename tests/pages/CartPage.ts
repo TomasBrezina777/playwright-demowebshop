@@ -8,7 +8,8 @@ export class CartPage {
   }
 
   async expectProductInCart(productName: string) {
-    await expect(this.page.getByRole('link', { name: productName })).toBeVisible();
+    const cartScope = this.page.locator('.cart');
+    await expect(cartScope.getByRole('link', { name: productName })).toBeVisible();
   }
 
   async agreeToTermsOfService() {
