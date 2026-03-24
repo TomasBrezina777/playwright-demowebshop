@@ -1,7 +1,10 @@
-import { Page, expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { BasePage } from './BasePage';
 
-export class LoginPage {
-  constructor(private readonly page: Page) {}
+export class LoginPage extends BasePage {
+  constructor(page: Page) {
+    super(page);
+  }
 
   async expectIsOnLoginPage() {
     await expect(this.page).toHaveURL(/login/);
@@ -10,4 +13,3 @@ export class LoginPage {
     ).toBeVisible();
   }
 }
-

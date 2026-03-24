@@ -1,24 +1,31 @@
-import { Page, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { BasePage } from './BasePage';
+import { ProductGridComponent } from './components/ProductGridComponent';
+import { ProductDetailComponent } from './components/ProductDetailComponent';
 
-export class ProductPage {
-  constructor(private readonly page: Page) {}
+export class ProductPage extends BasePage {
+  readonly productGrid: ProductGridComponent;
+  readonly detail: ProductDetailComponent;
+
+  constructor(page: Page) {
+    super(page);
+    this.productGrid = new ProductGridComponent(page);
+    this.detail = new ProductDetailComponent(page);
+  }
 
   async openProductByName(productName: string) {
-    await this.page.locator('.product-item').getByRole('link', { name: productName, exact: true }).click();
+    await this.productGrid.openProductByExactTitle(productName);
   }
 
   async expectProductHeading(productName: string) {
-    await expect(this.page.getByRole('heading', { name: productName })).toBeVisible();
+    await this.detail.expectProductHeading(productName);
   }
 
   async addToCart() {
-    await this.page.locator('.add-to-cart').getByRole('button', { name: 'Add to cart' }).click();
+    await this.detail.addToCart();
   }
 
   async expectAddToCartNotification() {
-    const notification = this.page.locator('.bar-notification.success');
-    await expect(notification).toBeVisible();
-    await expect(notification).toContainText('The product has been added to your shopping cart');
+    await this.detail.expectAddToCartNotification();
   }
 }
-

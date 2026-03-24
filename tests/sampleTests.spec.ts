@@ -1,15 +1,11 @@
-import { test } from '@playwright/test';
-import { HomePage } from './pages/HomePage';
-import { ProductPage } from './pages/ProductPage';
-import { CartPage } from './pages/CartPage';
-import { BooksPage } from './pages/BooksPage';
-import { LoginPage } from './pages/LoginPage';
+import { test, expect } from './fixtures';
 
 test.describe('Demowebshop cart and checkout', () => {
-  test('user can search product and add it to cart', async ({ page }) => {
-    const homePage = new HomePage(page);
-    const productPage = new ProductPage(page);
-    const cartPage = new CartPage(page);
+  test('user can search product and add it to cart', async ({
+    homePage,
+    productPage,
+    cartPage,
+  }) => {
     const productName = '14.1-inch Laptop';
 
     await homePage.goto();
@@ -27,13 +23,13 @@ test.describe('Demowebshop cart and checkout', () => {
     await cartPage.expectProductInCart(productName);
   });
 
-  test('anonymous user is redirected to login on checkout', async ({ page }) => {
-    const homePage = new HomePage(page);
-    const booksPage = new BooksPage(page);
-    const productPage = new ProductPage(page);
-    const cartPage = new CartPage(page);
-    const loginPage = new LoginPage(page);
-
+  test('anonymous user is redirected to login on checkout', async ({
+    homePage,
+    booksPage,
+    productPage,
+    cartPage,
+    loginPage,
+  }) => {
     await homePage.goto();
     await homePage.openBooksCategory();
 

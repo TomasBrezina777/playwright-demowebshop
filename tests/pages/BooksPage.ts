@@ -1,10 +1,16 @@
-import { Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { BasePage } from './BasePage';
+import { ProductGridComponent } from './components/ProductGridComponent';
 
-export class BooksPage {
-  constructor(private readonly page: Page) {}
+export class BooksPage extends BasePage {
+  readonly productGrid: ProductGridComponent;
+
+  constructor(page: Page) {
+    super(page);
+    this.productGrid = new ProductGridComponent(page);
+  }
 
   async openBookDetails(bookTitle: string) {
-    await this.page.locator('.product-item').getByRole('link', { name: bookTitle, exact: true }).click();
+    await this.productGrid.openProductByExactTitle(bookTitle);
   }
 }
-

@@ -1,7 +1,10 @@
-import { Page, expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { BasePage } from './BasePage';
 
-export class CartPage {
-  constructor(private readonly page: Page) {}
+export class CartPage extends BasePage {
+  constructor(page: Page) {
+    super(page);
+  }
 
   async expectQuantity(quantityText: string) {
     await expect(this.page.locator('.cart-qty')).toContainText(quantityText);
@@ -19,5 +22,9 @@ export class CartPage {
   async proceedToCheckout() {
     await this.page.getByRole('button', { name: 'Checkout' }).click();
   }
-}
 
+  /** Verifies cart totals row contains a price fragment (e.g. "1590"). */
+  async expectCartContainsPrice(priceSnippet: string) {
+    await expect(this.page.locator('.cart-total')).toContainText(priceSnippet);
+  }
+}
