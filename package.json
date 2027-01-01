@@ -1,20 +1,46 @@
 {
-  "name": "work-sample",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "playwright-demowebshop",
+  "version": "2.0.0",
+  "description": "Playwright + TypeScript test automation for the Tricentis Demo Web Shop",
   "scripts": {
-    "test": "playwright test",
+    "test": "playwright test --project=api --project=chromium --project=firefox --project=webkit --project=mobile",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:api": "playwright test --project=api",
+    "test:e2e": "playwright test --project=chromium",
     "test:ui": "playwright test --ui",
-    "test:update-snapshots": "playwright test --update-snapshots"
+    "test:visual": "playwright test --project=visual",
+    "test:visual:update": "playwright test --project=visual --update-snapshots",
+    "report": "playwright show-report",
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run lint && npm run format:check"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "playwright",
+    "typescript",
+    "e2e",
+    "test-automation"
+  ],
+  "author": "Tomas Brezina",
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
-    "@faker-js/faker": "^10.3.0",
-    "@playwright/test": "^1.58.2",
-    "@types/node": "^25.3.3"
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@faker-js/faker": "^10.6.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.3.0",
+    "eslint-plugin-playwright": "^2.12.3",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.79.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22"
   }
 }
