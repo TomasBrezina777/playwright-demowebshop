@@ -19,11 +19,11 @@ test.describe('Visual regression', { tag: '@visual' }, () => {
         });
       });
 
-      test('login form', async ({ loginPage, page }) => {
+      test('login page', async ({ loginPage, page }) => {
         await loginPage.goto();
         await page.waitForLoadState('load');
 
-        await expect(page.locator('.returning-wrapper')).toHaveScreenshot(`login-${device}.png`);
+        await expect(page.locator('.login-page')).toHaveScreenshot(`login-${device}.png`);
       });
     });
   }

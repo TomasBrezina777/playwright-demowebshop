@@ -7,6 +7,14 @@ updates:
     groups:
       dependencies:
         patterns: ['*']
+        update-types: [minor, patch] # major versions get a pull request of their own
+    ignore:
+      # typescript-eslint does not support newer versions yet, so npm ci would fail.
+      - dependency-name: typescript
+        versions: ['>=6.1']
+      # The types have to match the Node.js version in .nvmrc.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
