@@ -24,8 +24,8 @@ const knownInProductLists = [
  */
 const animatedSlider = '#nivo-slider';
 
-const pages: { name: string; path: string; known?: string[]; exclude?: string }[] = [
-  { name: 'home', path: '/', exclude: animatedSlider },
+const pages: { name: string; path: string; known?: string[] }[] = [
+  { name: 'home', path: '/' },
   { name: 'category', path: '/books', known: knownInProductLists },
   { name: 'search results', path: '/search?q=laptop', known: knownInProductLists },
   { name: 'product detail', path: products.book.path },
@@ -36,13 +36,14 @@ const pages: { name: string; path: string; known?: string[]; exclude?: string }[
 ];
 
 test.describe('Accessibility', { tag: '@a11y' }, () => {
-  for (const { name, path, known = [], exclude } of pages) {
+  for (const { name, path, known = [] } of pages) {
     test(`${name} page has no new WCAG A/AA violations`, async ({ page }, testInfo) => {
       await page.goto(path);
 
-      const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
-      if (exclude) axe.exclude(exclude);
-      const { violations } = await axe.analyze();
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .exclude(animatedSlider)
+        .analyze();
       await testInfo.attach('axe-violations.json', {
         body: JSON.stringify(violations, null, 2),
         contentType: 'application/json',
