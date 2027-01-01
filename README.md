@@ -1,51 +1,96 @@
-# Playwright – Demo Web Shop (work sample)
+# Demo Web Shop: test automation with Playwright
 
-Page Object Model + components, custom **fixtures**, and scenario coverage for [Tricentis Demo Web Shop](https://demowebshop.tricentis.com/).
+[![Playwright Tests](https://github.com/TomasBrezina777/playwright-demowebshop/actions/workflows/playwright.yml/badge.svg)](https://github.com/TomasBrezina777/playwright-demowebshop/actions/workflows/playwright.yml)
 
-## Setup
+Automated tests for the [Tricentis Demo Web Shop](https://demowebshop.tricentis.com/), a public nopCommerce store. Written in TypeScript with [Playwright](https://playwright.dev/), covering the shop through its UI and its HTTP endpoints.
+
+## Quick start
+
+Requires Node.js 22 or newer.
 
 ```bash
-npm install
+npm ci
 npx playwright install
-```
-
-## Run tests
-
-```bash
 npm test
-# or
-npx playwright test --project=chromium
 ```
 
-## Global setup (E2E login)
+| Command               | Runs                               |
+| --------------------- | ---------------------------------- |
+| `npm test`            | everything except visual tests     |
+| `npm run test:smoke`  | critical journeys in all browsers  |
+| `npm run test:api`    | HTTP tests only, no browser needed |
+| `npm run test:e2e`    | full regression in Chromium        |
+| `npm run test:visual` | screenshot comparison              |
+| `npm run test:ui`     | Playwright UI mode                 |
+| `npm run report`      | opens the last HTML report         |
+| `npm run check`       | type check, lint and format check  |
 
-`playwright.global-setup.ts` registers a **new customer** and saves `playwright/.auth/customer.json` so E2E tests can use `test.use({ storageState })` without filling the login form.
+Set `BASE_URL` to test another installation of the shop.
 
-- Folder `playwright/.auth/` is gitignored (see `.gitignore`).
-- On CI, global setup runs once before tests (see `playwright.config.ts` → `globalSetup`).
+## What is covered
 
-## Visual regression
+| Area                        | Scenarios                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| **Checkout**                | purchase from search to order history, payment fees, address validation, login required    |
+| **Cart**                    | add, update, remove, totals, coupon, shipping estimate, terms of service, mini cart        |
+| **Account**                 | registration, login, logout, password recovery, profile, addresses, re-order               |
+| **Catalog**                 | categories, sorting, price filter, paging, list view, search, suggestions, advanced search |
+| **Products**                | configurable product pricing, mandatory options, gift cards, products not for sale         |
+| **Wishlist and comparison** | add, move to cart, remove, compare, clear                                                  |
+| **HTTP endpoints**          | cart rules and quantity limits, suggestions, states, access control                        |
+| **Resilience**              | server error, lost connection, repeated clicks, missing images                             |
+| **Accessibility**           | WCAG A/AA scan of 8 pages with axe                                                         |
+| **Mobile**                  | collapsed menu, add to cart, no horizontal overflow                                        |
+| **Visual**                  | product detail and login form, desktop and mobile width                                    |
 
-First time (or after UI changes):
+Chromium runs the full regression. Firefox and WebKit run the `@smoke` journeys, which is where a browser difference would hurt most.
 
-```bash
-npm run test:update-snapshots
+## Design decisions
+
+- **Every test is independent.** The shop stores carts per customer on the server, so sharing one account would make parallel tests interfere. The `customer` fixture registers a fresh account for each test that needs one.
+- **Arrange over HTTP, act in the UI.** Accounts and cart contents are prepared through `ShopApi`, which shares cookies with the browser. Only the behaviour under test goes through the UI.
+- **Page objects expose locators and actions.** Assertions stay in the tests, apart from waiting for a step to finish.
+- **Prices are compared in integer cents**, never as floating point numbers.
+- **Known defects are explicit.** They are marked with `test.fail()`, so the test turns red as soon as the shop is fixed.
+- **A polite guest.** Workers are limited, forms that would message the operators are only tested for validation, and no card data is entered.
+
+```text
+src/
+  api/        HTTP client for the shop's endpoints
+  data/       product catalog, customer and address builders
+  fixtures/   Playwright fixtures wiring everything together
+  pages/      page objects and shared components
+tests/
+  api/  e2e/  a11y/  resilience/  mobile/  visual/
 ```
 
-Snapshots are stored under `tests/**` next to specs (per Playwright defaults).
+## Findings
 
-## Scenarios (by file)
+Defects in the shop discovered while building this suite:
 
-| Area | File | Notes |
-|------|------|--------|
-| E2E checkout | `tests/e2e-checkout-happy-path.spec.ts` | Logged-in flow through OPC to **Confirm order** + header cart still shows items (final **Place order** on live demo is brittle — see `CheckoutPage.placeOrder()` / `expectOrderCompleted()`). |
-| Hybrid API + UI | `tests/hybrid-cart-api.spec.ts` | `page.request` + cart UI assertions. |
-| Data-driven registration | `tests/registration-data-driven.spec.ts` | `@faker-js/faker` + serial `beforeAll` for duplicate-email case. |
-| Visual | `tests/visual-product-detail.spec.ts` | Chromium-only; desktop + mobile viewports. |
-| Network mock | `tests/mock-network-edge.spec.ts` | `page.route` for 500 / image abort. |
-| Smoke POM | `tests/sampleTests.spec.ts` | Search + cart + guest checkout redirect. |
+| Finding                                                                                               | Handling                                                 |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Searching for text with HTML tags, such as `<b>laptop</b>`, ends on an "internal error occurred" page | `test.fail()` in `search.spec.ts`                        |
+| Deleting a saved address never completes: the request was still unanswered after 55 seconds           | Not automated, to avoid tying up a shared server         |
+| Missing page language, form labels, select names, image alt text and link names (WCAG A)              | Baseline in `accessibility.spec.ts`; new violations fail |
 
-## Manual follow-ups
+## Pipeline
 
-1. **Full order completion**: If you need `expectOrderCompleted()` green on the live site, tune `CheckoutPage` (payment method, OPC button IDs) when the demo changes.
-2. **GitHub Actions**: Ensure the workflow runs `npx playwright install --with-deps` and that global setup can reach the public demo URL.
+[GitHub Actions](.github/workflows/playwright.yml) runs on every push and pull request to `master`, and nightly:
+
+```mermaid
+flowchart LR
+  Q[Types, lint, format] --> A[API]
+  Q --> C[Chromium, 2 shards]
+  Q --> F[Firefox]
+  Q --> W[WebKit]
+  Q --> M[Mobile]
+  Q --> V[Visual]
+  A & C & F & W & M & V --> R[Merged report]
+  R -.-> P[GitHub Pages]
+```
+
+The jobs are merged into one HTML report with traces of failed tests, plus a results table in the job summary.
+
+- **Publishing the report** is optional. In the repository settings, set Pages to deploy from GitHub Actions and add the variable `PUBLISH_REPORT` with the value `true`.
+- **Visual baselines** depend on the operating system. Run the _Update visual baselines_ workflow once to create the Linux ones; until then the visual job skips itself. Locally, use `npm run test:visual:update`.

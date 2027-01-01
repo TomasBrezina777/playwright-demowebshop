@@ -1,27 +1,154 @@
 name: Playwright Tests
+
 on:
   push:
-    branches: [ master ]
+    branches: [master]
   pull_request:
-    branches: [ master ]
+    branches: [master]
+  schedule:
+    - cron: '0 5 * * *' # nightly: the shop can change without a commit here
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  test:
-    timeout-minutes: 60
-    runs-on: ubuntu-latest
+  quality:
+    name: Types, lint, format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
-      with:
-        node-version: lts/*
-    - name: Install dependencies
-      run: npm ci
-    - name: Install Playwright Browsers
-      run: npx playwright install --with-deps
-    - name: Run Playwright tests
-      run: npx playwright test
-    - uses: actions/upload-artifact@v4
-      if: ${{ !cancelled() }}
-      with:
-        name: playwright-report
-        path: playwright-report/
-        retention-days: 30
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint -- --max-warnings=0
+      - run: npm run format:check
+
+  test:
+    name: ${{ matrix.name }}
+    needs: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3 # the shop is a shared public site
+      matrix:
+        include:
+          - { name: api, args: --project=api }
+          - { name: chromium-1, args: --project=chromium --shard=1/2, browser: chromium }
+          - { name: chromium-2, args: --project=chromium --shard=2/2, browser: chromium }
+          - { name: firefox, args: --project=firefox, browser: firefox }
+          - { name: webkit, args: --project=webkit, browser: webkit }
+          - { name: mobile, args: --project=mobile, browser: chromium }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install browser
+        if: matrix.browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Run tests
+        run: npx playwright test ${{ matrix.args }}
+        env:
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.name }}.zip
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-${{ matrix.name }}
+          path: blob-report
+          retention-days: 1
+
+  visual:
+    name: visual
+    needs: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Look for Linux baselines
+        id: baselines
+        run: |
+          if ls tests/visual/*-snapshots/*-linux.png > /dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Visual tests skipped: run the 'Update visual baselines' workflow first."
+          fi
+      - uses: actions/setup-node@v7
+        if: steps.baselines.outputs.found
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.baselines.outputs.found
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test --project=visual
+        env:
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-visual.zip
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.baselines.outputs.found }}
+        with:
+          name: blob-visual
+          path: blob-report
+          retention-days: 1
+
+  report:
+    name: Merged report
+    needs: [test, visual]
+    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          path: blob-report
+          pattern: blob-*
+          merge-multiple: true
+      - name: Merge reports
+        run: npx playwright merge-reports --reporter=html,json blob-report
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results.json
+      - name: Write job summary
+        run: node scripts/summary.mjs results.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 14
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/master' && vars.PUBLISH_REPORT == 'true'
+        with:
+          path: playwright-report
+
+  publish:
+    name: Publish report
+    needs: report
+    # Opt-in: enable GitHub Pages and set the repository variable PUBLISH_REPORT to "true".
+    if: ${{ !cancelled() && needs.report.result == 'success' && github.ref == 'refs/heads/master' && vars.PUBLISH_REPORT == 'true' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
