@@ -2,6 +2,8 @@
 
 [![Playwright Tests](https://github.com/TomasBrezina777/playwright-demowebshop/actions/workflows/playwright.yml/badge.svg)](https://github.com/TomasBrezina777/playwright-demowebshop/actions/workflows/playwright.yml)
 
+**[Latest test report](https://tomasbrezina777.github.io/playwright-demowebshop/)**, published from `master` after every run.
+
 Automated tests for the [Tricentis Demo Web Shop](https://demowebshop.tricentis.com/), a public nopCommerce store. Written in TypeScript with [Playwright](https://playwright.dev/), covering the shop through its UI and its HTTP endpoints.
 
 ## Quick start
@@ -39,9 +41,9 @@ Set `BASE_URL` to test another installation of the shop.
 | **Wishlist and comparison** | add, move to cart, remove, compare, clear                                                  |
 | **HTTP endpoints**          | cart rules and quantity limits, suggestions, states, access control                        |
 | **Resilience**              | server error, lost connection, repeated clicks, missing images                             |
-| **Accessibility**           | WCAG A/AA scan of 8 pages with axe                                                         |
+| **Accessibility**           | WCAG A/AA scan of 8 pages with axe, fails on any defect not in the known baseline          |
 | **Mobile**                  | collapsed menu, add to cart, no horizontal overflow                                        |
-| **Visual**                  | product detail and login form, desktop and mobile width                                    |
+| **Visual**                  | product detail and login page, desktop and mobile width                                    |
 
 Chromium runs the full regression. Firefox and WebKit run the `@smoke` journeys, which is where a browser difference would hurt most.
 
@@ -68,11 +70,11 @@ tests/
 
 Defects in the shop discovered while building this suite:
 
-| Finding                                                                                               | Handling                                                 |
-| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Searching for text with HTML tags, such as `<b>laptop</b>`, ends on an "internal error occurred" page | `test.fail()` in `search.spec.ts`                        |
-| Deleting a saved address never completes: the request was still unanswered after 55 seconds           | Not automated, to avoid tying up a shared server         |
-| Missing page language, form labels, select names, image alt text and link names (WCAG A)              | Baseline in `accessibility.spec.ts`; new violations fail |
+| Finding                                                                                               | Handling                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Searching for text with HTML tags, such as `<b>laptop</b>`, ends on an "internal error occurred" page | `test.fail()` in `search.spec.ts`                                                                                            |
+| Deleting a saved address never completes: the request was still unanswered after 55 seconds           | Not automated, to avoid tying up a shared server                                                                             |
+| Missing page language, form labels, select names, image alt text and link names (WCAG A)              | Known elements listed in `accessibility.spec.ts`; any other element or rule fails. The animated home page slider is excluded |
 
 ## Pipeline
 
@@ -92,5 +94,6 @@ flowchart LR
 
 The jobs are merged into one HTML report with traces of failed tests, plus a results table in the job summary.
 
-- **Publishing the report** is optional. In the repository settings, set Pages to deploy from GitHub Actions and add the variable `PUBLISH_REPORT` with the value `true`.
-- **Visual baselines** depend on the operating system. Run the _Update visual baselines_ workflow once to create the Linux ones; until then the visual job skips itself. Locally, use `npm run test:visual:update`.
+- **The report** of every `master` run is published to [GitHub Pages](https://tomasbrezina777.github.io/playwright-demowebshop/). To enable this in a fork, set Pages to deploy from GitHub Actions and add the variable `PUBLISH_REPORT` with the value `true`.
+- **Visual tests** compare against baselines for the operating system they run on. The pipeline uses the Linux ones, created by the _Update visual baselines_ workflow on the same runner image. The macOS ones are for local runs. After an intended change, run the workflow and `npm run test:visual:update`, and review the images before merging.
+- **Dependabot** groups minor and patch updates into one pull request. Major updates come separately, so each can be judged on its own.

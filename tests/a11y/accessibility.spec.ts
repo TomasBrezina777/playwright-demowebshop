@@ -3,15 +3,31 @@ import { products } from '../../src/data/catalog';
 import { expect, test } from '../../src/fixtures';
 
 /**
- * The shop has accessibility defects we cannot fix. They are listed here as a baseline,
- * so the tests stay useful: any additional WCAG A/AA violation fails the build.
+ * The shop has accessibility defects we cannot fix. Each known defect is listed here as
+ * "rule: element", so the tests stay useful: a new kind of WCAG A/AA violation fails, and so
+ * does a known kind on another element.
  */
-const knownEverywhere = ['html-has-lang', 'label'];
+const knownEverywhere = [
+  'html-has-lang: html',
+  'label: #small-searchterms',
+  'label: #newsletter-email',
+];
+const knownInProductLists = [
+  'select-name: #products-viewmode',
+  'select-name: #products-orderby',
+  'select-name: #products-pagesize',
+];
+
+/**
+ * The home page slider has images without alt text and links without a name. It keeps adding
+ * and removing elements while it animates, so its violations differ from one moment to the next.
+ */
+const animatedSlider = '#nivo-slider';
 
 const pages: { name: string; path: string; known?: string[] }[] = [
-  { name: 'home', path: '/', known: ['image-alt', 'link-name'] },
-  { name: 'category', path: '/books', known: ['select-name'] },
-  { name: 'search results', path: '/search?q=laptop', known: ['select-name'] },
+  { name: 'home', path: '/' },
+  { name: 'category', path: '/books', known: knownInProductLists },
+  { name: 'search results', path: '/search?q=laptop', known: knownInProductLists },
   { name: 'product detail', path: products.book.path },
   { name: 'cart', path: '/cart' },
   { name: 'login', path: '/login' },
@@ -26,6 +42,7 @@ test.describe('Accessibility', { tag: '@a11y' }, () => {
 
       const { violations } = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .exclude(animatedSlider)
         .analyze();
       await testInfo.attach('axe-violations.json', {
         body: JSON.stringify(violations, null, 2),
@@ -33,8 +50,8 @@ test.describe('Accessibility', { tag: '@a11y' }, () => {
       });
 
       const unexpected = violations
-        .filter(({ id }) => ![...knownEverywhere, ...known].includes(id))
-        .map(({ id, help, nodes }) => `${id}: ${help} (${nodes.length}x)`);
+        .flatMap(({ id, nodes }) => nodes.map(({ target }) => `${id}: ${target.join(' ')}`))
+        .filter((violation) => ![...knownEverywhere, ...known].includes(violation));
       expect(unexpected).toEqual([]);
     });
   }
